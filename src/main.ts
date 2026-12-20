@@ -9,16 +9,22 @@ const channelId = "long-list-d6ryluhvgce";
 
 const program = new Command();
 
+function readKey(): Promise<readline.Key> {
+	return new Promise((resolve) => {
+		process.stdin.once("keypress", (_str, key) => resolve(key));
+	});
+}
+
 program
 	.name("inbox");
 
 program
 	.command("sync")
 	.action(async () => {
-		const rl = readlinePromises.createInterface({
-			input: process.stdin,
-			output: process.stdout,
-		});
+		readline.emitKeypressEvents(process.stdin);
+		if (process.stdin.isTTY) process.stdin.setRawMode(true);
+		process.stdin.resume();
+
 		const arena = createArena();
 		const pages = arena.channels.paginateContents(channelId, { per: 24 });
 
@@ -42,8 +48,9 @@ program
 				};
 
 				while (!resolved) {
-					process.stdout.write("\n\n\n");
-					readline.moveCursor(process.stdout, 0, -3);
+					process.stdout.write("\n\n\n\n");
+					readline.moveCursor(process.stdout, 0, -4);
+
 					console.log(` title:  ${values.title}`);
 					console.log(` author: ${values.author}`);
 					console.log(` source: ${values.source}`);
@@ -52,16 +59,17 @@ program
 							? styleText("green", "(x)")
 							: styleText("dim", "( )")
 					}`);
-					const answer = await rl.question("> ");
 
-					switch (answer.toLowerCase()) {
+					const key = await readKey();
+					if (key.ctrl && key.name === "c") process.exit(130); // raw mode turns off the default Ctrl+C
+					switch (key.name) {
 						case "a":
 							console.log("accepted");
 							resolved = true;
 							break;
 
 						case "n":
-							readline.moveCursor(process.stdout, 0, -3);
+							readline.moveCursor(process.stdout, 0, -4);
 							readline.clearScreenDown(process.stdout);
 							break;
 
@@ -72,7 +80,8 @@ program
 			}
 		}
 
-		rl.close();
+		if (process.stdin.isTTY) process.stdin.setRawMode(false);
+		process.stdin.pause();
 	});
 
 program.parseAsync();
